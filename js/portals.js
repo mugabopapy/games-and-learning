@@ -142,6 +142,7 @@ const BQ_PORTAL = (function () {
       const wrap = h('div', {}, [
         BQ_UI.backButton('home', '← Back'),
         h('h3', { class: 'section-title', text: `📚 Library (${BQ_LIBRARY.count()}+ papers)` }),
+        generatePanel(fGrade),
         h('div', { class: 'ws-row' }, [field('Grade', gradeSel), field('Subject', subjSel), field('Type', typeSel)]),
         h('p', { class: 'section-sub', text: `${items.length} matching papers.` }),
         list
@@ -150,6 +151,27 @@ const BQ_PORTAL = (function () {
       mount(wrap);
     }
     draw();
+
+    function generatePanel(defGrade) {
+      const g = select(Array.from({ length: 12 }, (_, i) => ({ value: i + 1, label: 'Grade ' + (i + 1) })), defGrade);
+      const subj = select(['Math', 'English', 'Science', 'ICT', 'Mixed'], 'Math');
+      const topic = select(BQ_LIBRARY.topicsFor(defGrade, 'Math'), '');
+      const type = select(['Worksheet', 'Exam'], 'Exam');
+      const cnt = select([10, 15, 20, 25, 30], 20);
+      const mins = select([10, 15, 20, 30, 45, 60, 90], 30);
+      const refreshTopics = () => { topic.innerHTML = ''; BQ_LIBRARY.topicsFor(+g.value, subj.value).forEach(t => topic.appendChild(h('option', { value: t, text: t }))); };
+      g.onchange = refreshTopics; subj.onchange = refreshTopics;
+      return h('details', { class: 'ws-controls', open: 'true' }, [
+        h('summary', { style: 'cursor:pointer;font-weight:800', text: '✨ Generate a brand-new paper (unlimited, by topic/unit)' }),
+        h('div', { class: 'ws-row', style: 'margin-top:10px' }, [field('Grade', g), field('Subject', subj)]),
+        h('div', { class: 'ws-row' }, [field('Topic / Unit', topic), field('Type', type)]),
+        h('div', { class: 'ws-row' }, [field('Questions', cnt), field('Exam minutes', mins)]),
+        h('button', { class: 'btn btn-primary btn-lg', text: '✨ Generate new paper', onclick: () => {
+          const item = BQ_LIBRARY.makeCustom({ grade: +g.value, subject: subj.value, topic: topic.value, type: type.value, count: +cnt.value, mins: +mins.value });
+          openItem(item);
+        } })
+      ]);
+    }
 
     function openItem(item) {
       sfx().click();
@@ -161,7 +183,9 @@ const BQ_PORTAL = (function () {
           h('h2', { text: item.title }),
           h('p', { class: 'section-sub', text: `Grade ${item.grade} • ${item.subject} • ${item.level} • ${item.count} questions` }),
           h('div', { class: 'row' }, [
-            h('button', { class: 'btn btn-primary', text: '▶ Practice now', onclick: () => BQ_UI.runQuiz({ qs, title: item.title, subject: item.subject, backRoute: 'home' }) }),
+            item.type === 'Exam'
+              ? h('button', { class: 'btn btn-primary', text: `⏱️ Timed exam (${item.mins || 20} min)`, onclick: () => BQ_EXAMS.runPaper({ paper: { board: 'Library', name: item.title, subject: item.subject }, qs, mins: item.mins || 20, backRoute: 'home' }) })
+              : h('button', { class: 'btn btn-primary', text: '▶ Practice now', onclick: () => BQ_UI.runQuiz({ qs, title: item.title, subject: item.subject, backRoute: 'home' }) }),
             h('button', { class: 'btn btn-green', text: '🖨️ Printable', onclick: () => BQ_WORKSHEETS.printPaper({ title: item.title, grade: item.grade, subject: item.subject, questions: qs }) })
           ])
         ])
@@ -188,8 +212,8 @@ const BQ_PORTAL = (function () {
         wrap.appendChild(h('button', { class: 'lib-item', onclick: () => doAssignment(a) }, [
           h('span', { class: 'lib-emoji', text: a.done ? '✅' : (a.item.type === 'Exam' ? '📝' : '📄') }),
           h('div', { class: 'lib-meta' }, [
-            h('div', { class: 'lib-title', text: a.item.title }),
-            h('div', { class: 'lib-sub', text: a.done ? `Completed • ${a.score}/${a.total}` : `${a.item.subject} • ${a.item.questions.length} questions • tap to start` })
+            h('div', { class: 'lib-title', text: (a.item.kind === 'file' ? '📎 ' : '') + a.item.title }),
+            h('div', { class: 'lib-sub', text: a.done ? `Completed${a.item.kind === 'file' ? '' : ' • ' + a.score + '/' + a.total}` : (a.item.kind === 'file' ? `${a.item.subject} • uploaded paper • tap to open` : `${a.item.subject} • ${a.item.questions.length} questions • tap to start`) })
           ]),
           h('span', { class: 'lib-go', text: a.done ? '↺' : '›' })
         ]));
@@ -199,12 +223,26 @@ const BQ_PORTAL = (function () {
 
     function doAssignment(a) {
       sfx().click();
+      if (a.item.kind === 'file') {
+        mount(h('div', {}, [
+          BQ_UI.backButton('home', '← Back'),
+          h('div', { class: 'quiz-card', style: 'text-align:center' }, [
+            h('div', { class: 'quiz-img', text: '📎' }),
+            h('h2', { text: a.item.title }),
+            h('p', { class: 'section-sub', text: `From your teacher • ${a.item.subject} • Grade ${a.item.grade}` }),
+            h('a', { class: 'btn btn-primary btn-lg', href: a.item.fileData, download: a.item.fileName, target: '_blank', text: '⬇️ Open / download paper' }),
+            h('button', { class: 'btn btn-green btn-lg', text: '✅ Mark as done', onclick: () => { BQ_CONTENT.completeAssignment(a.id, 1, 1); BQ_UI.grantReward({ coins: 10, xp: 10 }); toast('Marked done ✅', 'reward'); assignments(); } })
+          ])
+        ]));
+        return;
+      }
       BQ_UI.runQuiz({
         qs: a.item.questions, title: a.item.title, subject: a.item.subject, backRoute: 'home',
         onDone: ({ correct, total }) => {
           BQ_CONTENT.completeAssignment(a.id, correct, total);
           BQ_UI.grantReward({ coins: correct * 5, xp: correct * 8, stars: correct / total >= 0.6 ? 2 : 1 });
           BQ_UI.confetti(60);
+          if (correct / total >= 0.8) { BQ_CERT.award({ title: `Assignment: ${a.item.title}`, detail: 'Completed successfully', score: `${correct}/${total}` }); BQ_UI.toast('📜 Certificate earned! See My Certificates.', 'badge'); }
           BQ_UI.showResult({ correct, total, subject: a.item.subject, backRoute: 'home' });
         }
       });
@@ -276,15 +314,18 @@ const BQ_PORTAL = (function () {
       function refreshCustom() { customList.textContent = custom.length ? `${custom.length} custom question(s) added — these will be included.` : 'No custom questions yet (a set will be auto-generated to fill the count).'; }
       refreshCustom();
 
+      const minsSel = select([10, 15, 20, 30, 45, 60, 90, 120, 180], 30);
       const cq = h('input', { type: 'text', placeholder: 'Question text' });
       const ca = h('input', { type: 'text', placeholder: 'Correct answer' });
       const cw = h('input', { type: 'text', placeholder: 'Wrong answers (comma separated)' });
+      const fileIn = h('input', { type: 'file', accept: '.pdf,.doc,.docx,.png,.jpg,.jpeg,.gif,.txt', style: 'padding:10px' });
 
       const body = h('div', {}, [
         h('h3', { class: 'section-title', text: '➕ Create content' }),
         h('div', { class: 'ws-controls' }, [
           h('div', { class: 'ws-row' }, [field('Type', typeSel), field('Subject', subjSel)]),
           h('div', { class: 'ws-row' }, [field('Grade', gradeSel), field('Questions', countSel)]),
+          h('div', { class: 'ws-row' }, [field('Exam time (minutes)', minsSel)]),
           field('Title (optional)', titleIn),
           h('details', { style: 'margin-top:12px' }, [
             h('summary', { text: '✍️ Add your own questions (optional)', style: 'cursor:pointer;font-weight:700' }),
@@ -300,7 +341,13 @@ const BQ_PORTAL = (function () {
             ])
           ]),
           customList,
-          h('button', { class: 'btn btn-primary btn-lg', text: '💾 Save content', onclick: save })
+          h('button', { class: 'btn btn-primary btn-lg', text: '💾 Generate & save content', onclick: save })
+        ]),
+        h('div', { class: 'ws-controls' }, [
+          h('h4', { text: '📎 Or upload your own paper (PDF, Word, image)' }),
+          h('p', { class: 'section-sub', text: 'Uploaded files are stored and can be assigned to your learners to view or download.' }),
+          fileIn,
+          h('button', { class: 'btn btn-green btn-lg', text: '⬆️ Upload & save paper', onclick: uploadSave })
         ])
       ]);
       shell('👩‍🏫 Teacher Portal', teacher.tabs(), 'create', body);
@@ -313,11 +360,44 @@ const BQ_PORTAL = (function () {
         const item = BQ_CONTENT.createItem({
           teacherId: u.id, type, subject: subjSel.value, grade: +gradeSel.value,
           count: questions.length, questions, title: titleIn.value.trim() || `${subjSel.value} ${type} (Grade ${gradeSel.value})`,
-          mins: type === 'Exam' ? 30 : 0
+          mins: type === 'Exam' ? +minsSel.value : 0
         });
-        toast('Content saved! Now assign it to learners.', 'reward');
         sfx().coin();
-        teacher.assign(item.id);
+        saved(item, `${questions.length} questions generated.`);
+      }
+
+      function uploadSave() {
+        const file = fileIn.files && fileIn.files[0];
+        if (!file) { toast('Choose a file first.'); return; }
+        if (file.size > 4.5 * 1024 * 1024) { toast('File too large (max ~4MB for local storage).'); return; }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const item = BQ_CONTENT.createFileItem({
+            teacherId: u.id, type: typeSel.value, subject: subjSel.value, grade: +gradeSel.value,
+            title: titleIn.value.trim() || file.name, fileName: file.name, fileData: reader.result, fileType: file.type
+          });
+          sfx().coin();
+          saved(item, `File "${file.name}" uploaded.`);
+        };
+        reader.onerror = () => toast('Could not read that file.');
+        reader.readAsDataURL(file);
+      }
+
+      function saved(item, detail) {
+        toast('Content saved ✅', 'reward');
+        const body = h('div', {}, [
+          h('div', { class: 'result-card' }, [
+            h('div', { class: 'result-emoji', text: '✅' }),
+            h('h2', { text: 'Content saved!' }),
+            h('p', { class: 'section-sub', text: `"${item.title}" — ${detail} It now appears under My Content.` }),
+            h('div', { class: 'row' }, [
+              h('button', { class: 'btn btn-ghost', text: '➕ Create another', onclick: () => teacher.create() }),
+              h('button', { class: 'btn btn-green', text: '📁 My Content', onclick: () => teacher.content() }),
+              h('button', { class: 'btn btn-primary', text: '📌 Assign now', onclick: () => teacher.assign(item.id) })
+            ])
+          ])
+        ]);
+        shell('👩‍🏫 Teacher Portal', teacher.tabs(), 'create', body);
       }
     },
     content() {
@@ -327,14 +407,18 @@ const BQ_PORTAL = (function () {
       const body = h('div', {}, [h('h3', { class: 'section-title', text: '📁 My Content' })]);
       if (!items.length) body.appendChild(h('div', { class: 'empty', text: 'No content yet. Tap Create to make your first worksheet or exam.' }));
       items.forEach(item => {
+        const isFile = item.kind === 'file';
+        const viewBtn = isFile
+          ? h('a', { class: 'btn btn-green', text: '📎', href: item.fileData, download: item.fileName, target: '_blank' })
+          : h('button', { class: 'btn btn-green', text: '🖨️', onclick: () => BQ_WORKSHEETS.printPaper({ title: item.title, grade: item.grade, subject: item.subject, questions: item.questions }) });
         body.appendChild(h('div', { class: 'admin-row' }, [
           h('div', {}, [
-            h('div', { class: 'lib-title', text: item.title }),
-            h('div', { class: 'lib-sub', text: `${item.type} • ${item.subject} • Grade ${item.grade} • ${item.questions.length} Qs` })
+            h('div', { class: 'lib-title', text: (isFile ? '📎 ' : '') + item.title }),
+            h('div', { class: 'lib-sub', text: isFile ? `${item.type} • ${item.subject} • Grade ${item.grade} • uploaded file` : `${item.type} • ${item.subject} • Grade ${item.grade} • ${item.questions.length} Qs` })
           ]),
           h('div', { class: 'row', style: 'margin:0' }, [
             h('button', { class: 'btn btn-ghost', text: '📌 Assign', onclick: () => teacher.assign(item.id) }),
-            h('button', { class: 'btn btn-green', text: '🖨️', onclick: () => BQ_WORKSHEETS.printPaper({ title: item.title, grade: item.grade, subject: item.subject, questions: item.questions }) }),
+            viewBtn,
             h('button', { class: 'btn', style: 'background:#EF4444', text: '🗑', onclick: () => { if (confirm('Delete this content?')) { BQ_CONTENT.deleteItem(item.id); teacher.content(); } } })
           ])
         ]));

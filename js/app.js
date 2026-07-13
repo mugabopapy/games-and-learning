@@ -23,6 +23,14 @@ const BQ_APP = (function () {
     const nameIn = h('input', { type: 'text', maxlength: '30', placeholder: 'Full name', id: 'auName' });
     const loginIn = h('input', { type: 'text', maxlength: '30', placeholder: 'Username or phone', id: 'auLogin', autocomplete: 'off' });
     const passIn = h('input', { type: 'password', maxlength: '40', placeholder: 'Password', id: 'auPass' });
+    const passWrap = h('div', { class: 'pw-wrap' }, [
+      passIn,
+      h('button', { class: 'pw-toggle', type: 'button', text: 'Show', onclick: (e) => {
+        const showing = passIn.type === 'text';
+        passIn.type = showing ? 'password' : 'text';
+        e.target.textContent = showing ? 'Show' : 'Hide';
+      } })
+    ]);
     const teacherCodeIn = h('input', { type: 'text', maxlength: '30', placeholder: "Teacher code (optional)", id: 'auTcode' });
     const msg = h('div', { class: 'auth-msg' });
 
@@ -49,7 +57,7 @@ const BQ_APP = (function () {
       ]),
       mode === 'register' ? roleFields : null,
       h('label', { class: 'field-label', text: mode === 'register' ? 'Choose a username or phone' : 'Username or phone' }), loginIn,
-      h('label', { class: 'field-label', text: 'Password' }), passIn,
+      h('label', { class: 'field-label', text: 'Password' }), passWrap,
       msg,
       h('button', { class: 'btn btn-primary btn-lg', text: mode === 'register' ? 'Create account 🚀' : 'Log in 🚀', onclick: submit }),
       h('button', { class: 'btn btn-ghost btn-lg', text: '🎒 Continue as guest', onclick: guest }),

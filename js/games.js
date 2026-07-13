@@ -17,7 +17,8 @@ const BQ_GAMES = (function () {
         BQ_UI.tile('⚡', 'Math Blitz', 'Beat the clock solving sums', () => mathBlitz()),
         BQ_UI.tile('🔤', 'Word Scramble', 'Unscramble the letters', () => wordScramble()),
         BQ_UI.tile('🃏', 'Memory Match', 'Match the emoji pairs', () => memoryMatch()),
-        BQ_UI.tile('✅', 'True or False Dash', 'Quick facts, fast answers', () => trueFalse())
+        BQ_UI.tile('✅', 'True or False Dash', 'Quick facts, fast answers', () => trueFalse()),
+        BQ_UI.tile('⌨️', 'Typing Tutor', 'Build speed & accuracy (WPM)', () => typingTutor())
       ])
     ]);
     mount(wrap);
@@ -281,6 +282,67 @@ const BQ_GAMES = (function () {
       gameOver('🪜 Quiz Ladder', won ? `Reached the top!` : `Rung ${rung}/${RUNGS}`, coins, stars, quizLadder);
     }
     renderRung();
+  }
+
+  /* ---------- Typing Tutor: measure WPM & accuracy ---------- */
+  function typingTutor() {
+    const s = BQ_STORE.get();
+    const band = BQ_DATA.bandOf(s.grade);
+    const rounds = BQ_ENGINE._util.shuffle(BQ_DATA.typing[band]).slice(0, 5);
+    let idx = 0, startTime = null, totalWords = 0, totalAcc = 0;
+    BQ_STORE.touchDailyStreak();
+    const stage = h('div', { class: 'game-stage' });
+    mount(h('div', {}, [BQ_UI.backButton('games', '← Exit'), stage]));
+
+    function renderRound() {
+      if (idx >= rounds.length) return end();
+      const target = rounds[idx];
+      startTime = null;
+      stage.innerHTML = '';
+      stage.appendChild(h('div', { class: 'game-hud' }, [h('div', { class: 'gh', text: `Line ${idx + 1}/${rounds.length}` }), h('div', { class: 'gh', text: '⌨️ Type it exactly' })]));
+      const targetDisp = h('div', { class: 'type-target', text: target });
+      const input = h('textarea', { class: 'type-input', rows: '3', placeholder: 'Start typing here...' });
+      const live = h('div', { class: 'section-sub', text: 'Accuracy updates as you type.' });
+      stage.appendChild(targetDisp); stage.appendChild(input); stage.appendChild(live);
+      const doneBtn = h('button', { class: 'btn btn-primary btn-lg', text: 'Submit line →', onclick: submit });
+      stage.appendChild(doneBtn);
+      input.addEventListener('input', () => {
+        if (!startTime) startTime = Date.now();
+        const typed = input.value;
+        let correct = 0;
+        for (let i = 0; i < typed.length; i++) if (typed[i] === target[i]) correct++;
+        const acc = typed.length ? Math.round(correct / typed.length * 100) : 100;
+        live.textContent = `Accuracy: ${acc}%`;
+      });
+      setTimeout(() => input.focus && input.focus(), 50);
+      function submit() {
+        const typed = input.value;
+        const secs = startTime ? Math.max(1, (Date.now() - startTime) / 1000) : 1;
+        const words = target.trim().split(/\s+/).length;
+        let correct = 0;
+        for (let i = 0; i < target.length; i++) if (typed[i] === target[i]) correct++;
+        const acc = Math.round(correct / target.length * 100);
+        const wpm = Math.round((words / secs) * 60);
+        totalWords += wpm; totalAcc += acc;
+        sfx()[acc >= 80 ? 'correct' : 'wrong']();
+        BQ_STORE.recordAnswer(acc >= 80);
+        stage.appendChild(h('div', { class: 'explain' + (acc >= 80 ? '' : ' bad'), html: `<b>${acc}% accurate • ~${wpm} WPM</b>` }));
+        doneBtn.disabled = true;
+        stage.appendChild(h('button', { class: 'btn btn-primary', style: 'margin-top:10px', text: idx + 1 < rounds.length ? 'Next line →' : 'Finish', onclick: () => { idx++; renderRound(); } }));
+      }
+    }
+    renderRound();
+
+    function end() {
+      markGamePlayed();
+      const avgWpm = Math.round(totalWords / rounds.length);
+      const avgAcc = Math.round(totalAcc / rounds.length);
+      const stars = avgAcc >= 95 ? 3 : avgAcc >= 80 ? 2 : avgAcc >= 60 ? 1 : 0;
+      const coins = Math.round(avgWpm) + stars * 10;
+      BQ_UI.grantReward({ coins, xp: 40, stars, silent: true });
+      if (stars >= 2) BQ_UI.confetti(80);
+      gameOver('⌨️ Typing Tutor', `${avgWpm} WPM • ${avgAcc}% accuracy`, coins, stars, typingTutor);
+    }
   }
 
   /* ---------- shared game-over screen ---------- */

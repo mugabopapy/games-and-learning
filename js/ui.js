@@ -165,6 +165,8 @@ const BQ_UI = (function () {
       tile('📄', 'Worksheets', 'Print & practice', () => BQ_WORKSHEETS.render()),
       tile('🗂️', 'Library', '1000+ leveled papers', () => BQ_PORTAL.library(), premiumBadge),
       tile('📋', 'Assignments', 'From your teacher', () => BQ_PORTAL.assignments()),
+      tile('🤖', 'AI Tutor', 'Ask BrainBot anything', () => BQ_AI.open()),
+      tile('📜', 'Certificates', 'Your achievements', () => BQ_CERT.list()),
       tile('🏆', 'Rewards', 'Badges & avatar shop', () => go('rewards')),
       tile('💎', 'Subscription', subActive ? 'Active ✓' : 'Unlock premium', () => BQ_PORTAL.subscription()),
       tile('🎲', 'Quick Quiz', '10 mixed questions', () => startQuiz({ subject: 'Mixed', count: 10, title: 'Quick Mixed Quiz' }))
@@ -190,7 +192,8 @@ const BQ_UI = (function () {
     const subjects = [
       { key: 'Math', emoji: '🔢', color: 'Math' },
       { key: 'English', emoji: '📖', color: 'English' },
-      { key: 'Science', emoji: '🔬', color: 'Science' }
+      { key: 'Science', emoji: '🔬', color: 'Science' },
+      { key: 'ICT', emoji: '💻', color: 'ICT' }
     ];
     const wrap = h('div', {}, [
       h('h3', { class: 'section-title', text: '📚 Learn' }),
@@ -205,11 +208,21 @@ const BQ_UI = (function () {
       ]));
     });
     // Reading comprehension
-    wrap.appendChild(h('h3', { class: 'section-title', text: '📕 Reading' }));
+    wrap.appendChild(h('h3', { class: 'section-title', text: '📕 More ways to learn' }));
     wrap.appendChild(h('button', { class: 'tile wide', onclick: () => { sfx.click(); startReading(); } }, [
       h('span', { class: 'tile-emoji', text: '📖' }),
       h('span', { class: 'tile-name', text: 'Reading Comprehension' }),
       h('span', { class: 'tile-desc', text: 'Read a passage and answer questions' })
+    ]));
+    wrap.appendChild(h('button', { class: 'tile wide', onclick: () => { sfx.click(); startQuiz({ subject: 'Visual', count: 10, title: 'Picture Quiz' }); } }, [
+      h('span', { class: 'tile-emoji', text: '🖼️' }),
+      h('span', { class: 'tile-name', text: 'Picture Quiz' }),
+      h('span', { class: 'tile-desc', text: 'Clocks, fractions, shapes & graphs — with pictures' })
+    ]));
+    wrap.appendChild(h('button', { class: 'tile wide', onclick: () => { sfx.click(); BQ_AI.open(); } }, [
+      h('span', { class: 'tile-emoji', text: '🤖' }),
+      h('span', { class: 'tile-name', text: 'Ask BrainBot (AI Tutor)' }),
+      h('span', { class: 'tile-desc', text: 'Explanations & instant custom quizzes' })
     ]));
     mount(wrap);
   }
@@ -238,7 +251,8 @@ const BQ_UI = (function () {
         ]),
         (() => {
           const card = h('div', { class: 'quiz-card' });
-          if (q.img) card.appendChild(h('div', { class: 'quiz-img', text: q.img }));
+          if (q.svg) card.appendChild(h('div', { class: 'quiz-svg', html: q.svg }));
+          else if (q.img) card.appendChild(h('div', { class: 'quiz-img', text: q.img }));
           card.appendChild(h('div', { class: 'quiz-subject', text: q.subject }));
           card.appendChild(h('div', { class: 'quiz-prompt', text: q.prompt }));
           const choices = h('div', { class: 'choices' });

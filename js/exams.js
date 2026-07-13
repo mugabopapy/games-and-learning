@@ -46,8 +46,13 @@ const BQ_EXAMS = (function () {
     const s = BQ_STORE.get();
     const grade = paper.grades.includes(s.grade) ? s.grade : paper.grades[Math.floor(paper.grades.length / 2)];
     const qs = BQ_ENGINE.generate(grade, paper.subject, paper.q);
+    runPaper({ paper, qs, mins: paper.mins, backRoute: 'exams' });
+  }
+
+  /* Reusable timed exam runner (also used by the Library). */
+  function runPaper({ paper, qs, mins, backRoute = 'exams' }) {
     const answers = new Array(qs.length).fill(null);
-    let remaining = paper.mins * 60;
+    let remaining = mins * 60;
     BQ_STORE.touchDailyStreak();
 
     const timerEl = h('div', { class: 'exam-timer', text: fmt(remaining) });
@@ -69,7 +74,7 @@ const BQ_EXAMS = (function () {
     });
 
     const wrap = h('div', {}, [
-      BQ_UI.backButton('exams', '← Quit exam'),
+      BQ_UI.backButton(backRoute, '← Quit exam'),
       h('h3', { class: 'section-title', text: `${paper.board}: ${paper.name}` }),
       timerEl,
       list,
@@ -120,6 +125,7 @@ const BQ_EXAMS = (function () {
         h('div', { style: 'font-size:1.3rem;font-weight:800;color:var(--purple)', text: `${pct}% • ${gradeLabel}` }),
         h('div', { class: 'result-stars', text: '★'.repeat(stars) + '☆'.repeat(3 - stars) }),
         h('div', { class: 'result-rewards' }, [ h('div', { text: `🪙 +${coins}` }), h('div', { text: `⭐ +${stars}` }) ]),
+        pct >= 80 ? h('button', { class: 'btn btn-yellow btn-lg', text: '📜 Get your Certificate', onclick: () => { BQ_UI.sfx.click(); BQ_CERT.awardAndShow({ title: `${paper.board} ${paper.name}`, detail: `Passed with distinction`, score: `${pct}% (${correct}/${total})` }); } }) : null,
         h('div', { class: 'row' }, [
           h('button', { class: 'btn btn-ghost', text: 'All Exams', onclick: () => { BQ_UI.sfx.click(); menu(); } }),
           h('button', { class: 'btn btn-primary', text: 'Retake', onclick: () => { BQ_UI.sfx.click(); start(paper); } })
@@ -137,5 +143,5 @@ const BQ_EXAMS = (function () {
     return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  return { menu };
+  return { menu, runPaper };
 })();

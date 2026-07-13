@@ -1,17 +1,20 @@
 /* BrainQuest Academy — Service Worker (offline caching) */
-const CACHE = 'brainquest-v2';
+const CACHE = 'brainquest-v3';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './manifest.webmanifest',
   './js/data.js',
+  './js/data_extra.js',
   './js/engine.js',
   './js/store.js',
   './js/auth.js',
   './js/subs.js',
   './js/library.js',
   './js/content.js',
+  './js/ai.js',
+  './js/certificate.js',
   './js/games.js',
   './js/worksheets.js',
   './js/exams.js',

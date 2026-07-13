@@ -31,6 +31,18 @@ const BQ_CONTENT = (function () {
     return db.items[id];
   }
 
+  /* Create a content item from an uploaded file (PDF / image / document). */
+  function createFileItem({ teacherId, type, title, grade, subject, fileName, fileData, fileType }) {
+    const id = uid('c');
+    db.items[id] = {
+      id, teacherId, type: type || 'Worksheet', title: title || fileName,
+      grade, subject, kind: 'file', fileName, fileData, fileType,
+      questions: [], createdAt: Date.now()
+    };
+    save(db);
+    return db.items[id];
+  }
+
   function updateItem(id, patch) { if (db.items[id]) { Object.assign(db.items[id], patch); save(db); return true; } return false; }
   function deleteItem(id) {
     delete db.items[id];
@@ -71,7 +83,7 @@ const BQ_CONTENT = (function () {
   function refresh() { db = load(); }
 
   return {
-    createItem, updateItem, deleteItem, getItem, itemsOfTeacher, allItems,
+    createItem, createFileItem, updateItem, deleteItem, getItem, itemsOfTeacher, allItems,
     assign, unassign, assignmentsForLearner, assignmentsForTeacher, completeAssignment, refresh
   };
 })();

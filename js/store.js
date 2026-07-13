@@ -25,6 +25,7 @@ const BQ_STORE = (function () {
     stats: { answered: 0, correct: 0, gamesPlayed: 0, examsTaken: 0, worksheets: 0 },
     subjectXp: { Math: 0, English: 0, Science: 0 },
     recentPrompts: [],
+    certificates: [],
     sound: true
   };
 

@@ -54,5 +54,24 @@ const BQ_LIBRARY = (function () {
     return BQ_ENGINE.generate(item.grade, item.subject, item.count, { seed: item.seed });
   }
 
-  return { all, count, get, filter, questionsFor, SUBJECTS };
+  /* Topics/units available for a grade & subject (for unlimited generation). */
+  function topicsFor(grade, subject) {
+    if (subject === 'ICT') return ['Hardware', 'Software', 'Internet & Safety', 'Coding Basics', 'Data & Storage'];
+    if (subject === 'Mixed') return ['Full Revision Mix'];
+    const t = BQ_DATA.topics[grade] || {};
+    return t[subject] || ['General'];
+  }
+
+  /* Build a brand-new, unique paper on demand (effectively unlimited). */
+  function makeCustom({ grade, subject, topic, type, count, mins }) {
+    const seed = Math.floor(Math.random() * 2147483647);
+    return {
+      id: 'gen-' + seed, type: type || 'Worksheet', subject, grade,
+      count: count || (type === 'Exam' ? 20 : 12), theme: topic || 'Custom', level: 'Custom',
+      title: `Grade ${grade} ${subject}${topic ? ' — ' + topic : ''} ${type || 'Worksheet'}`,
+      mins: mins || 0, seed
+    };
+  }
+
+  return { all, count, get, filter, questionsFor, topicsFor, makeCustom, SUBJECTS };
 })();

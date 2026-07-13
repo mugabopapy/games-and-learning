@@ -299,11 +299,94 @@ const BQ_ENGINE = (function () {
       explain: `Correct answer: ${item.correct}.`, img: item.img };
   }
 
+  /* ============================================================
+     ICT / COMPUTING
+     ============================================================ */
+  function ictQuestion(grade) {
+    const band = BQ_DATA.bandOf(grade);
+    const item = pick(BQ_DATA.ict[band]);
+    return { subject: 'ICT', prompt: item.q, choices: shuffle([item.correct, ...item.wrong]), answer: item.correct, explain: `Correct answer: ${item.correct}.`, img: item.img };
+  }
+
+  /* ============================================================
+     VISUAL (procedural SVG) QUESTIONS — the offline "image" generator
+     ============================================================ */
+  const svgWrap = (inner, w = 200, h = 160) => `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" width="100%" style="max-width:240px">${inner}</svg>`;
+
+  function visClock() {
+    const hour = rnd(1, 12), half = rnd(0, 1);
+    const min = half ? 30 : 0;
+    const ang = h => (h % 12) * 30 - 90;
+    const hourAng = (hour % 12) * 30 + (half ? 15 : 0) - 90;
+    const minAng = (min) * 6 - 90;
+    const hx = 100 + 34 * Math.cos(hourAng * Math.PI / 180), hy = 80 + 34 * Math.sin(hourAng * Math.PI / 180);
+    const mx = 100 + 52 * Math.cos(minAng * Math.PI / 180), my = 80 + 52 * Math.sin(minAng * Math.PI / 180);
+    let ticks = '';
+    for (let t = 0; t < 12; t++) { const a = ang(t) * Math.PI / 180; ticks += `<circle cx="${100 + 62 * Math.cos(a)}" cy="${80 + 62 * Math.sin(a)}" r="2.5" fill="#6C4CE0"/>`; }
+    const svg = svgWrap(`<circle cx="100" cy="80" r="72" fill="#F6F2FF" stroke="#6C4CE0" stroke-width="4"/>${ticks}<line x1="100" y1="80" x2="${hx}" y2="${hy}" stroke="#211B3A" stroke-width="5" stroke-linecap="round"/><line x1="100" y1="80" x2="${mx}" y2="${my}" stroke="#FF5DA2" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="80" r="4" fill="#211B3A"/>`);
+    const ans = `${hour}:${String(min).padStart(2, '0')}`;
+    const distract = () => { const hh = rnd(1, 12), mm = pick([0, 30]); return `${hh}:${String(mm).padStart(2, '0')}`; };
+    return { subject: 'Math', prompt: 'What time does the clock show?', choices: uniqueChoices(ans, distract), answer: ans, explain: `The hour hand is near ${hour} and the minute hand shows ${min === 0 ? "o'clock" : 'half past'}, so it is ${ans}.`, svg };
+  }
+
+  function visFractionPie() {
+    const d = pick([2, 3, 4, 5, 6, 8]); const n = rnd(1, d - 1);
+    let slices = '';
+    for (let i = 0; i < d; i++) {
+      const a0 = (i / d) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / d) * 2 * Math.PI - Math.PI / 2;
+      const x0 = 100 + 60 * Math.cos(a0), y0 = 80 + 60 * Math.sin(a0);
+      const x1 = 100 + 60 * Math.cos(a1), y1 = 80 + 60 * Math.sin(a1);
+      const large = (a1 - a0) > Math.PI ? 1 : 0;
+      slices += `<path d="M100,80 L${x0.toFixed(1)},${y0.toFixed(1)} A60,60 0 ${large} 1 ${x1.toFixed(1)},${y1.toFixed(1)} Z" fill="${i < n ? '#FF5DA2' : '#F6F2FF'}" stroke="#6C4CE0" stroke-width="2"/>`;
+    }
+    const ans = `${n}/${d}`;
+    return { subject: 'Math', prompt: 'What fraction of the circle is shaded pink?', choices: uniqueChoices(ans, () => `${rnd(1, d)}/${pick([2, 3, 4, 5, 6, 8])}`), answer: ans, explain: `${n} of the ${d} equal slices are shaded, so the fraction is ${ans}.`, svg: svgWrap(slices) };
+  }
+
+  function visCountShapes() {
+    const n = rnd(3, 9); const shape = pick(['circle', 'square', 'triangle']);
+    const colors = ['#6C4CE0', '#FF5DA2', '#FFC943', '#22C55E', '#38BDF8'];
+    let s = '';
+    for (let i = 0; i < n; i++) {
+      const x = 22 + (i % 5) * 36, y = 40 + Math.floor(i / 5) * 46, c = colors[i % colors.length];
+      if (shape === 'circle') s += `<circle cx="${x}" cy="${y}" r="14" fill="${c}"/>`;
+      else if (shape === 'square') s += `<rect x="${x - 13}" y="${y - 13}" width="26" height="26" rx="4" fill="${c}"/>`;
+      else s += `<polygon points="${x},${y - 15} ${x - 14},${y + 12} ${x + 14},${y + 12}" fill="${c}"/>`;
+    }
+    return { subject: 'Math', prompt: `How many ${shape}s do you see?`, choices: uniqueChoices(n, () => rnd(2, 11)), answer: String(n), explain: `Count them one by one — there are ${n} ${shape}s.`, svg: svgWrap(s) };
+  }
+
+  function visBarGraph() {
+    const labels = ['A', 'B', 'C', 'D'];
+    const vals = labels.map(() => rnd(2, 10));
+    const max = Math.max(...vals);
+    const colors = ['#6C4CE0', '#FF5DA2', '#FFC943', '#22C55E'];
+    let bars = '';
+    vals.forEach((v, i) => {
+      const bh = v * 12, x = 24 + i * 44;
+      bars += `<rect x="${x}" y="${140 - bh}" width="30" height="${bh}" rx="3" fill="${colors[i]}"/><text x="${x + 15}" y="152" font-size="11" text-anchor="middle" fill="#211B3A">${labels[i]}</text>`;
+    });
+    const maxIdx = vals.indexOf(max);
+    const ans = labels[maxIdx];
+    return { subject: 'Math', prompt: 'Which bar is the tallest?', choices: shuffle(labels.slice()), answer: ans, explain: `Bar ${ans} reaches ${max}, the highest value.`, svg: svgWrap(`<line x1="16" y1="140" x2="190" y2="140" stroke="#211B3A" stroke-width="2"/>${bars}`) };
+  }
+
+  function visualQuestion(grade) {
+    const band = BQ_DATA.bandOf(grade);
+    let gens;
+    if (band === 'b12') gens = [visCountShapes, visClock, visFractionPie];
+    else if (band === 'b34') gens = [visFractionPie, visClock, visBarGraph, visCountShapes];
+    else gens = [visFractionPie, visBarGraph, visClock];
+    return pick(gens)();
+  }
+
   function oneQuestion(grade, subject) {
     if (subject === 'Math') return mathQuestion(grade);
     if (subject === 'English') return englishQuestion(grade);
     if (subject === 'Science') return scienceQuestion(grade);
-    return pick([mathQuestion, englishQuestion, scienceQuestion])(grade);
+    if (subject === 'ICT') return ictQuestion(grade);
+    if (subject === 'Visual') return visualQuestion(grade);
+    return pick([mathQuestion, englishQuestion, scienceQuestion, ictQuestion])(grade);
   }
 
   /* ============================================================
@@ -351,5 +434,5 @@ const BQ_ENGINE = (function () {
     return out;
   }
 
-  return { generate, setSeed, mathQuestion, englishQuestion, scienceQuestion, _util: { shuffle, rnd, pick } };
+  return { generate, setSeed, mathQuestion, englishQuestion, scienceQuestion, ictQuestion, visualQuestion, _util: { shuffle, rnd, pick } };
 })();
