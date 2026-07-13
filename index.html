@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#6C4CE0" />
+  <meta name="description" content="BrainQuest Academy — free AI-powered K-12 learning games, worksheets, quizzes and exams for Grades 1 to 12. Earn coins, stars and badges while you learn!" />
+  <title>BrainQuest Academy — Learn & Play, Grades 1–12</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ===== Onboarding / Welcome ===== -->
+  <div id="welcome" class="welcome-overlay">
+    <div class="welcome-card">
+      <div class="welcome-logo">🧠</div>
+      <h1>BrainQuest <span>Academy</span></h1>
+      <p class="tagline">Play games, solve worksheets, ace exams — Grades 1 to 12. Earn coins, stars &amp; badges as you learn!</p>
+
+      <label class="field-label" for="nameInput">What should we call you?</label>
+      <input id="nameInput" type="text" maxlength="16" placeholder="Type your name" autocomplete="off" />
+
+      <label class="field-label" for="gradeSelect">Which grade are you in?</label>
+      <select id="gradeSelect"></select>
+
+      <label class="field-label">Pick your buddy</label>
+      <div id="avatarPicker" class="avatar-picker"></div>
+
+      <button id="startBtn" class="btn btn-primary btn-lg">Start Learning 🚀</button>
+      <p class="privacy-note">100% free • Works offline • No sign-up • Progress saved on this device</p>
+    </div>
+  </div>
+
+  <!-- ===== Top HUD ===== -->
+  <header id="hud" class="hud hidden">
+    <button class="hud-avatar" id="hudAvatar" title="Profile">🦊</button>
+    <div class="hud-info">
+      <div class="hud-name" id="hudName">Explorer</div>
+      <div class="hud-level">
+        <span id="hudLevelLabel">Lvl 1</span>
+        <div class="xp-bar"><div class="xp-fill" id="xpFill"></div></div>
+      </div>
+    </div>
+    <div class="hud-stats">
+      <span class="stat coins" title="Coins">🪙 <b id="hudCoins">0</b></span>
+      <span class="stat stars" title="Stars">⭐ <b id="hudStars">0</b></span>
+      <span class="stat streak" title="Daily streak">🔥 <b id="hudStreak">0</b></span>
+    </div>
+  </header>
+
+  <!-- ===== Main content ===== -->
+  <main id="app" class="app hidden"></main>
+
+  <!-- ===== Bottom nav ===== -->
+  <nav id="nav" class="bottom-nav hidden">
+    <button class="nav-btn active" data-route="home"><span>🏠</span>Home</button>
+    <button class="nav-btn" data-route="learn"><span>📚</span>Learn</button>
+    <button class="nav-btn" data-route="games"><span>🎮</span>Games</button>
+    <button class="nav-btn" data-route="exams"><span>📝</span>Exams</button>
+    <button class="nav-btn" data-route="rewards"><span>🏆</span>Rewards</button>
+  </nav>
+
+  <!-- ===== Toast / reward popups ===== -->
+  <div id="toastLayer" class="toast-layer"></div>
+  <div id="confettiLayer" class="confetti-layer"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/games.js"></script>
+  <script src="js/worksheets.js"></script>
+  <script src="js/exams.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

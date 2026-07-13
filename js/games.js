@@ -1,0 +1,238 @@
+/* ============================================================
+   BrainQuest Academy — Learning Games
+   Math Blitz, Word Scramble, Memory Match, True/False Dash.
+   ============================================================ */
+
+const BQ_GAMES = (function () {
+  const h = (...a) => BQ_UI.h(...a);
+  const mount = n => BQ_UI.mount(n);
+  const sfx = () => BQ_UI.sfx;
+
+  function menu() {
+    const wrap = h('div', {}, [
+      h('h3', { class: 'section-title', text: '🎮 Games' }),
+      h('p', { class: 'section-sub', text: 'Learn while you play. Every game earns coins, XP and stars!' }),
+      h('div', { class: 'tile-grid' }, [
+        BQ_UI.tile('⚡', 'Math Blitz', 'Beat the clock solving sums', () => mathBlitz()),
+        BQ_UI.tile('🔤', 'Word Scramble', 'Unscramble the letters', () => wordScramble()),
+        BQ_UI.tile('🃏', 'Memory Match', 'Match the emoji pairs', () => memoryMatch()),
+        BQ_UI.tile('✅', 'True or False Dash', 'Quick facts, fast answers', () => trueFalse())
+      ])
+    ]);
+    mount(wrap);
+  }
+
+  function markGamePlayed() { BQ_STORE.get().stats.gamesPlayed++; BQ_STORE.save(); }
+
+  /* ---------- Math Blitz: timed ---------- */
+  function mathBlitz() {
+    const s = BQ_STORE.get();
+    let score = 0, timeLeft = 30, best = 0, timer;
+    BQ_STORE.touchDailyStreak();
+
+    const stage = h('div', { class: 'game-stage' });
+    const wrap = h('div', {}, [BQ_UI.backButton('games', '← Exit'), stage]);
+    mount(wrap);
+
+    function nextQ() {
+      const q = BQ_ENGINE.mathQuestion(s.grade);
+      stage.innerHTML = '';
+      stage.appendChild(h('div', { class: 'game-hud' }, [
+        h('div', { class: 'gh', text: `⏱️ ${timeLeft}s` }),
+        h('div', { class: 'gh', text: `🎯 ${score}` })
+      ]));
+      const tb = h('div', { class: 'timer-bar' }); const tf = h('div', { class: 'timer-fill' });
+      tf.style.width = (timeLeft / 30 * 100) + '%'; tb.appendChild(tf); stage.appendChild(tb);
+      stage.appendChild(h('div', { class: 'big-q', text: q.prompt.replace(/^What is /, '') }));
+      const choices = h('div', { class: 'choices' });
+      q.choices.forEach(c => choices.appendChild(h('button', { class: 'choice', text: c, onclick: (e) => {
+        if (c === q.answer) { score++; sfx().correct(); BQ_STORE.recordAnswer(true); nextQ(); }
+        else { sfx().wrong(); BQ_STORE.recordAnswer(false); e.target.classList.add('wrong'); e.target.disabled = true; }
+      } })));
+      stage.appendChild(choices);
+      tf.style.transition = 'width 1s linear';
+      requestAnimationFrame(() => { tf.style.width = ((timeLeft - 1) / 30 * 100) + '%'; });
+    }
+
+    timer = setInterval(() => {
+      timeLeft--;
+      const t = stage.querySelector('.gh'); if (t) t.textContent = `⏱️ ${timeLeft}s`;
+      if (timeLeft <= 0) { clearInterval(timer); end(); }
+    }, 1000);
+    nextQ();
+
+    function end() {
+      markGamePlayed();
+      const stars = score >= 15 ? 3 : score >= 8 ? 2 : score >= 3 ? 1 : 0;
+      const coins = score * 4;
+      BQ_UI.grantReward({ coins, xp: score * 6, stars, subject: 'Math', silent: true });
+      if (stars >= 2) BQ_UI.confetti(80);
+      gameOver('⚡ Math Blitz', score, coins, stars, mathBlitz);
+    }
+  }
+
+  /* ---------- Word Scramble ---------- */
+  function wordScramble() {
+    const s = BQ_STORE.get();
+    const band = BQ_DATA.bandOf(s.grade);
+    let round = 0, score = 0; const total = 8;
+    BQ_STORE.touchDailyStreak();
+    const stage = h('div', { class: 'game-stage' });
+    mount(h('div', {}, [BQ_UI.backButton('games', '← Exit'), stage]));
+
+    function nextQ() {
+      if (round >= total) return end();
+      const word = BQ_ENGINE._util.pick(BQ_DATA.words[band]);
+      let scr = word; let g = 0;
+      while (scr === word && g++ < 20) scr = BQ_ENGINE._util.shuffle(word.split('')).join('');
+      const opts = new Set([word]);
+      while (opts.size < 4) opts.add(BQ_ENGINE._util.pick(BQ_DATA.words[band]));
+      stage.innerHTML = '';
+      stage.appendChild(h('div', { class: 'game-hud' }, [
+        h('div', { class: 'gh', text: `Word ${round + 1}/${total}` }),
+        h('div', { class: 'gh', text: `🎯 ${score}` })
+      ]));
+      stage.appendChild(h('div', { class: 'big-q', text: scr.toUpperCase(), style: 'letter-spacing:6px' }));
+      const choices = h('div', { class: 'choices' });
+      BQ_ENGINE._util.shuffle([...opts]).forEach(o => choices.appendChild(h('button', { class: 'choice', text: o, onclick: (e) => {
+        const btns = choices.querySelectorAll('.choice'); btns.forEach(b => b.disabled = true);
+        if (o === word) { score++; sfx().correct(); e.target.classList.add('correct'); BQ_STORE.recordAnswer(true); }
+        else { sfx().wrong(); e.target.classList.add('wrong'); btns.forEach(b => { if (b.textContent === word) b.classList.add('correct'); }); BQ_STORE.recordAnswer(false); }
+        round++; setTimeout(nextQ, 850);
+      } })));
+      stage.appendChild(choices);
+    }
+    nextQ();
+
+    function end() {
+      markGamePlayed();
+      const stars = score >= 7 ? 3 : score >= 5 ? 2 : score >= 2 ? 1 : 0;
+      const coins = score * 6;
+      BQ_UI.grantReward({ coins, xp: score * 8, stars, subject: 'English', silent: true });
+      if (stars >= 2) BQ_UI.confetti(80);
+      gameOver('🔤 Word Scramble', score, coins, stars, wordScramble, total);
+    }
+  }
+
+  /* ---------- Memory Match ---------- */
+  function memoryMatch() {
+    const emojis = ['🐶','🐱','🦊','🐼','🦁','🐸','🐵','🦄'];
+    const deck = BQ_ENGINE._util.shuffle([...emojis, ...emojis]);
+    let flipped = [], matched = 0, moves = 0, lock = false;
+    BQ_STORE.touchDailyStreak();
+    const grid = h('div', { class: 'mem-grid' });
+    const info = h('div', { class: 'game-hud' }, [h('div', { class: 'gh', text: 'Moves: 0' }), h('div', { class: 'gh', text: `Pairs: 0/${emojis.length}` })]);
+    const stage = h('div', { class: 'game-stage' }, [info, grid]);
+    mount(h('div', {}, [BQ_UI.backButton('games', '← Exit'), h('p', { class: 'section-sub', text: 'Flip cards to find matching pairs!' }), stage]));
+
+    deck.forEach((em, i) => {
+      const card = h('button', { class: 'mem-card', 'data-em': em, text: em, onclick: () => flip(card) });
+      grid.appendChild(card);
+    });
+
+    function flip(card) {
+      if (lock || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+      card.classList.add('flipped'); sfx().click(); flipped.push(card);
+      if (flipped.length === 2) {
+        lock = true; moves++; info.children[0].textContent = 'Moves: ' + moves;
+        const [a, b] = flipped;
+        if (a.dataset.em === b.dataset.em) {
+          setTimeout(() => { a.classList.add('matched'); b.classList.add('matched'); matched++; sfx().correct();
+            info.children[1].textContent = `Pairs: ${matched}/${emojis.length}`;
+            flipped = []; lock = false; if (matched === emojis.length) end(); }, 350);
+        } else {
+          setTimeout(() => { a.classList.remove('flipped'); b.classList.remove('flipped'); flipped = []; lock = false; }, 750);
+        }
+      }
+    }
+    function end() {
+      markGamePlayed();
+      const stars = moves <= 12 ? 3 : moves <= 18 ? 2 : 1;
+      const coins = 40 - Math.min(30, (moves - emojis.length) * 2);
+      BQ_UI.grantReward({ coins: Math.max(10, coins), xp: 40, stars, silent: true });
+      BQ_UI.confetti(90);
+      setTimeout(() => gameOver('🃏 Memory Match', `${moves} moves`, Math.max(10, coins), stars, memoryMatch), 600);
+    }
+  }
+
+  /* ---------- True or False Dash ---------- */
+  function trueFalse() {
+    const s = BQ_STORE.get();
+    const facts = buildTFFacts(s.grade);
+    let idx = 0, score = 0;
+    BQ_STORE.touchDailyStreak();
+    const stage = h('div', { class: 'game-stage' });
+    mount(h('div', {}, [BQ_UI.backButton('games', '← Exit'), stage]));
+
+    function nextQ() {
+      if (idx >= facts.length) return end();
+      const f = facts[idx];
+      stage.innerHTML = '';
+      stage.appendChild(h('div', { class: 'game-hud' }, [
+        h('div', { class: 'gh', text: `${idx + 1}/${facts.length}` }),
+        h('div', { class: 'gh', text: `🎯 ${score}` })
+      ]));
+      stage.appendChild(h('div', { class: 'big-q', text: f.text, style: 'font-size:1.3rem;line-height:1.4' }));
+      const row = h('div', { class: 'row', style: 'gap:12px' }, [
+        h('button', { class: 'btn btn-green', style: 'flex:1', text: '✅ True', onclick: () => choose(true) }),
+        h('button', { class: 'btn', style: 'flex:1;background:#EF4444', text: '❌ False', onclick: () => choose(false) })
+      ]);
+      stage.appendChild(row);
+      function choose(ans) {
+        row.querySelectorAll('button').forEach(b => b.disabled = true);
+        const ok = ans === f.answer;
+        if (ok) { score++; sfx().correct(); BQ_STORE.recordAnswer(true); }
+        else { sfx().wrong(); BQ_STORE.recordAnswer(false); }
+        stage.appendChild(h('div', { class: 'explain' + (ok ? '' : ' bad'), html: `<b>${ok ? '✅ Right!' : '❌ Wrong.'}</b> ${f.explain}` }));
+        stage.appendChild(h('button', { class: 'btn btn-primary', style: 'margin-top:12px', text: idx + 1 < facts.length ? 'Next →' : 'Finish', onclick: () => { idx++; nextQ(); } }));
+      }
+    }
+    nextQ();
+
+    function end() {
+      markGamePlayed();
+      const stars = score >= facts.length - 1 ? 3 : score >= facts.length * 0.6 ? 2 : score >= 2 ? 1 : 0;
+      const coins = score * 5;
+      BQ_UI.grantReward({ coins, xp: score * 6, stars, subject: 'Science', silent: true });
+      if (stars >= 2) BQ_UI.confetti(80);
+      gameOver('✅ True or False Dash', score, coins, stars, trueFalse, facts.length);
+    }
+  }
+
+  function buildTFFacts(grade) {
+    const band = BQ_DATA.bandOf(grade);
+    const out = [];
+    // Use science bank: true statement = correct answer, false = wrong answer
+    const sci = BQ_ENGINE._util.shuffle(BQ_DATA.science[band]).slice(0, 8);
+    sci.forEach(item => {
+      const asTrue = Math.random() > 0.5;
+      if (asTrue) {
+        out.push({ text: `${item.q.replace(/\?$/, '')} — ${item.correct}?`, answer: true, explain: `Yes! ${item.correct} is correct.` });
+      } else {
+        const wrong = BQ_ENGINE._util.pick(item.wrong);
+        out.push({ text: `${item.q.replace(/\?$/, '')} — ${wrong}?`, answer: false, explain: `No — the correct answer is ${item.correct}.` });
+      }
+    });
+    return out;
+  }
+
+  /* ---------- shared game-over screen ---------- */
+  function gameOver(title, score, coins, stars, replay, total) {
+    const emoji = stars >= 3 ? '🏆' : stars >= 2 ? '🎉' : stars >= 1 ? '👍' : '💪';
+    mount(h('div', {}, [
+      h('div', { class: 'result-card' }, [
+        h('div', { class: 'result-emoji', text: emoji }),
+        h('h2', { text: title }),
+        h('div', { class: 'result-score', text: total ? `${score} / ${total}` : `Score: ${score}` }),
+        h('div', { class: 'result-stars', text: '★'.repeat(stars) + '☆'.repeat(3 - stars) }),
+        h('div', { class: 'result-rewards' }, [ h('div', { text: `🪙 +${coins}` }), h('div', { text: `⭐ +${stars}` }) ]),
+        h('div', { class: 'row' }, [
+          h('button', { class: 'btn btn-ghost', text: 'All Games', onclick: () => { sfx().click(); menu(); } }),
+          h('button', { class: 'btn btn-primary', text: 'Play Again', onclick: () => { sfx().click(); replay(); } })
+        ])
+      ])
+    ]));
+  }
+
+  return { menu };
+})();
