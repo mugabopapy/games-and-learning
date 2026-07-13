@@ -128,29 +128,47 @@ const BQ_UI = (function () {
     const band = BQ_DATA.bandOf(s.grade);
     const fact = BQ_ENGINE._util.pick(BQ_DATA.funFacts[band]);
     const acc = s.stats.answered ? Math.round(s.stats.correct / s.stats.answered * 100) : 0;
+    const user = (typeof BQ_AUTH !== 'undefined') ? BQ_AUTH.currentUser() : null;
+    const subActive = user && typeof BQ_SUBS !== 'undefined' ? BQ_SUBS.isActive(user.id) : false;
+    const announcement = (typeof BQ_SETTINGS !== 'undefined') ? BQ_SETTINGS.get().announcement : '';
 
     const wrap = h('div', {}, [
       h('div', { class: 'banner' }, [
         h('h2', { text: `Hi ${s.name}! ${s.avatar}` }),
-        h('p', { text: `Grade ${s.grade} • ${BQ_DATA.bandLabel[band]} • Level ${BQ_STORE.level()} • You've answered ${s.stats.answered} questions with ${acc}% accuracy.` })
-      ]),
-      h('div', { class: 'factcard' }, [
-        h('div', { class: 'fact-icon', text: '💡' }),
-        h('div', { class: 'fact-body' }, [
-          h('b', { text: 'FUN FACT' }),
-          h('span', { text: fact })
-        ])
-      ]),
-      h('h3', { class: 'section-title', text: 'What do you want to do?' }),
-      h('div', { class: 'tile-grid' }, [
-        tile('📚', 'Learn', 'Adaptive lessons & quizzes', () => go('learn')),
-        tile('🎮', 'Games', 'Fun learning games', () => go('games')),
-        tile('📝', 'Exams', 'Cambridge & IB style tests', () => go('exams')),
-        tile('📄', 'Worksheets', 'Print & practice', () => BQ_WORKSHEETS.render()),
-        tile('🏆', 'Rewards', 'Badges & avatar shop', () => go('rewards')),
-        tile('🎲', 'Quick Quiz', '10 mixed questions', () => startQuiz({ subject: 'Mixed', count: 10, title: 'Quick Mixed Quiz' }))
+        h('p', { text: `Grade ${s.grade} • ${BQ_DATA.bandLabel[band]} • Level ${BQ_STORE.level()} • ${s.stats.answered} questions answered • ${acc}% accuracy` })
       ])
     ]);
+
+    if (announcement) wrap.appendChild(h('div', { class: 'factcard', style: 'background:linear-gradient(135deg,#E4DDFB,#FFD6EC)' }, [
+      h('div', { class: 'fact-icon', text: '📢' }),
+      h('div', { class: 'fact-body' }, [h('b', { text: 'NEWS' }), h('span', { text: announcement })])
+    ]));
+
+    wrap.appendChild(h('div', { class: 'factcard' }, [
+      h('div', { class: 'fact-icon', text: '💡' }),
+      h('div', { class: 'fact-body' }, [h('b', { text: 'FUN FACT' }), h('span', { text: fact })])
+    ]));
+
+    if (user && user.id !== 'guest' && !subActive) {
+      wrap.appendChild(h('div', { class: 'banner', style: 'background:linear-gradient(135deg,#FF9F1C,#FF5DA2)', onclick: () => BQ_PORTAL.subscription() }, [
+        h('h2', { text: '💎 Unlock everything' }),
+        h('p', { text: 'Subscribe to open the 1000+ worksheet & exam library and all assignments.' })
+      ]));
+    }
+
+    wrap.appendChild(h('h3', { class: 'section-title', text: 'What do you want to do?' }));
+    const premiumBadge = subActive ? '' : '🔒';
+    wrap.appendChild(h('div', { class: 'tile-grid' }, [
+      tile('📚', 'Learn', 'Adaptive lessons & quizzes', () => go('learn')),
+      tile('🎮', 'Games', 'Fun learning games', () => go('games')),
+      tile('📝', 'Exams', 'Cambridge & IB style tests', () => go('exams')),
+      tile('📄', 'Worksheets', 'Print & practice', () => BQ_WORKSHEETS.render()),
+      tile('🗂️', 'Library', '1000+ leveled papers', () => BQ_PORTAL.library(), premiumBadge),
+      tile('📋', 'Assignments', 'From your teacher', () => BQ_PORTAL.assignments()),
+      tile('🏆', 'Rewards', 'Badges & avatar shop', () => go('rewards')),
+      tile('💎', 'Subscription', subActive ? 'Active ✓' : 'Unlock premium', () => BQ_PORTAL.subscription()),
+      tile('🎲', 'Quick Quiz', '10 mixed questions', () => startQuiz({ subject: 'Mixed', count: 10, title: 'Quick Mixed Quiz' }))
+    ]));
     mount(wrap);
   }
 
@@ -202,7 +220,7 @@ const BQ_UI = (function () {
   function startQuiz({ subject, count, title, questions }) {
     const s = BQ_STORE.get();
     BQ_STORE.touchDailyStreak();
-    const qs = questions || BQ_ENGINE.generate(s.grade, subject, count);
+    const qs = questions || BQ_ENGINE.generate(s.grade, subject, count, { avoidRepeat: true });
     runQuiz({ qs, title, subject, backRoute: subject === 'Mixed' ? 'home' : 'learn' });
   }
 
@@ -438,15 +456,32 @@ const BQ_UI = (function () {
     const gradeSel = h('select');
     for (let g = 1; g <= 12; g++) gradeSel.appendChild(h('option', { value: g, text: 'Grade ' + g, ...(g === s.grade ? { selected: 'true' } : {}) }));
     const nameIn = h('input', { type: 'text', maxlength: '16', value: s.name });
+    const user = (typeof BQ_AUTH !== 'undefined') ? BQ_AUTH.currentUser() : null;
+    let tcodeIn = null;
+    if (user && user.role === 'learner' && user.id !== 'guest') {
+      tcodeIn = h('input', { type: 'text', maxlength: '30', value: user.teacherId || '', placeholder: 'Teacher code' });
+    }
     const modal = h('div', { class: 'modal' }, [
       h('h2', { text: `${s.avatar} Profile` }),
+      user ? h('p', { class: 'section-sub', text: `Signed in as ${user.login} (${user.role})` }) : null,
       h('label', { class: 'field-label', text: 'Name' }), nameIn,
       h('label', { class: 'field-label', text: 'Grade' }), gradeSel,
+      tcodeIn ? h('label', { class: 'field-label', text: 'Teacher code (to receive assignments)' }) : null,
+      tcodeIn || null,
       h('div', { class: 'row' }, [
         h('button', { class: 'btn btn-ghost', text: BQ_STORE.get().sound ? '🔊 Sound On' : '🔇 Sound Off', onclick: (e) => { const on = BQ_STORE.toggleSound(); e.target.textContent = on ? '🔊 Sound On' : '🔇 Sound Off'; } }),
-        h('button', { class: 'btn btn-primary', text: 'Save', onclick: () => { BQ_STORE.setProfile({ name: nameIn.value.trim() || 'Explorer', grade: +gradeSel.value }); toast('Saved! ✅', 'reward'); back.remove(); go(currentRoute); } })
+        h('button', { class: 'btn btn-primary', text: 'Save', onclick: () => {
+          BQ_STORE.setProfile({ name: nameIn.value.trim() || 'Explorer', grade: +gradeSel.value });
+          if (user && user.id !== 'guest') BQ_AUTH.updateUser(user.id, { name: nameIn.value.trim(), grade: +gradeSel.value });
+          if (tcodeIn) {
+            const code = tcodeIn.value.trim();
+            if (code) { const tId = BQ_AUTH.idFromLogin(code); const t = BQ_AUTH.getUser(tId); if (t && t.role === 'teacher') { BQ_AUTH.linkLearnerToTeacher(user.id, tId); } else { toast('No teacher found with that code.'); } }
+          }
+          toast('Saved! ✅', 'reward'); back.remove(); go(currentRoute);
+        } })
       ]),
-      h('button', { class: 'btn', text: 'Reset all progress', style: 'width:100%;margin-top:14px;background:#EF4444', onclick: () => { if (confirm('Reset ALL progress, coins and badges? This cannot be undone.')) { BQ_STORE.resetAll(); back.remove(); location.reload(); } } })
+      h('button', { class: 'btn btn-ghost', text: '🚪 Log out', style: 'width:100%;margin-top:14px', onclick: () => { back.remove(); BQ_APP.logout(); } }),
+      h('button', { class: 'btn', text: 'Reset this profile', style: 'width:100%;margin-top:10px;background:#EF4444', onclick: () => { if (confirm('Reset progress, coins and badges for this profile?')) { BQ_STORE.resetAll(); back.remove(); go('home'); } } })
     ]);
     back.appendChild(modal);
     document.body.appendChild(back);

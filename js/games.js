@@ -13,6 +13,7 @@ const BQ_GAMES = (function () {
       h('h3', { class: 'section-title', text: '🎮 Games' }),
       h('p', { class: 'section-sub', text: 'Learn while you play. Every game earns coins, XP and stars!' }),
       h('div', { class: 'tile-grid' }, [
+        BQ_UI.tile('🪜', 'Quiz Ladder', 'Climb the ladder — how high can you go?', () => quizLadder(), '⭐ Top pick'),
         BQ_UI.tile('⚡', 'Math Blitz', 'Beat the clock solving sums', () => mathBlitz()),
         BQ_UI.tile('🔤', 'Word Scramble', 'Unscramble the letters', () => wordScramble()),
         BQ_UI.tile('🃏', 'Memory Match', 'Match the emoji pairs', () => memoryMatch()),
@@ -214,6 +215,72 @@ const BQ_GAMES = (function () {
       }
     });
     return out;
+  }
+
+  /* ---------- Quiz Ladder: climb rungs, one life, rising stakes ---------- */
+  function quizLadder() {
+    const s = BQ_STORE.get();
+    const RUNGS = 10;
+    let rung = 0, banked = 0;
+    BQ_STORE.touchDailyStreak();
+    const qs = BQ_ENGINE.generate(s.grade, 'Mixed', RUNGS, { avoidRepeat: true });
+    const stage = h('div', { class: 'game-stage' });
+    mount(h('div', {}, [BQ_UI.backButton('games', '← Exit'), stage]));
+
+    const prize = r => (r + 1) * 10; // coins per rung
+
+    function renderRung() {
+      if (rung >= RUNGS) return win();
+      const q = qs[rung];
+      stage.innerHTML = '';
+      const ladder = h('div', { style: 'display:flex;flex-direction:column-reverse;gap:3px;margin-bottom:14px' });
+      for (let r = 0; r < RUNGS; r++) {
+        ladder.appendChild(h('div', {
+          style: `padding:5px;border-radius:8px;font-weight:800;font-size:.8rem;${r === rung ? 'background:#FFC943;color:#4a3200' : r < rung ? 'background:#DCFCE7;color:#15803d' : 'background:#F2EEFF;color:#7A7391'}`,
+          text: `Rung ${r + 1} — 🪙 ${prize(r)}${r < rung ? '  ✓' : r === rung ? '  ⬅ you are here' : ''}`
+        }));
+      }
+      stage.appendChild(h('div', { class: 'game-hud' }, [
+        h('div', { class: 'gh', text: `🪜 Rung ${rung + 1}/${RUNGS}` }),
+        h('div', { class: 'gh', text: `🏦 Banked 🪙 ${banked}` })
+      ]));
+      stage.appendChild(ladder);
+      if (q.img) stage.appendChild(h('div', { class: 'quiz-img', text: q.img }));
+      stage.appendChild(h('div', { class: 'quiz-subject', text: q.subject }));
+      stage.appendChild(h('div', { class: 'quiz-prompt', text: q.prompt }));
+      const choices = h('div', { class: 'choices' });
+      q.choices.forEach(c => choices.appendChild(h('button', { class: 'choice', text: c, onclick: (e) => pick(e, c, choices, q) })));
+      stage.appendChild(choices);
+    }
+
+    function pick(e, c, choices, q) {
+      choices.querySelectorAll('.choice').forEach(b => {
+        b.disabled = true;
+        if (b.textContent === q.answer) b.classList.add('correct');
+        else if (b === e.target) b.classList.add('wrong');
+      });
+      const ok = c === q.answer;
+      BQ_STORE.recordAnswer(ok);
+      if (ok) {
+        banked += prize(rung); rung++; sfx().correct();
+        stage.appendChild(h('button', { class: 'btn btn-primary', style: 'margin-top:14px', text: rung >= RUNGS ? 'Claim Prize 🏆' : 'Next Rung ⬆', onclick: () => { sfx().click(); renderRung(); } }));
+      } else {
+        sfx().wrong();
+        stage.appendChild(h('div', { class: 'explain bad', html: `<b>❌ Wrong!</b> ${q.explain} You fell — but keep half your banked coins.` }));
+        stage.appendChild(h('button', { class: 'btn btn-primary', style: 'margin-top:12px', text: 'See Result', onclick: () => end(false) }));
+      }
+    }
+
+    function win() { end(true); }
+    function end(won) {
+      markGamePlayed();
+      const coins = won ? banked + 50 : Math.floor(banked / 2);
+      const stars = won ? 3 : rung >= 6 ? 2 : rung >= 3 ? 1 : 0;
+      BQ_UI.grantReward({ coins, xp: rung * 10, stars, silent: true });
+      if (stars >= 2) BQ_UI.confetti(90);
+      gameOver('🪜 Quiz Ladder', won ? `Reached the top!` : `Rung ${rung}/${RUNGS}`, coins, stars, quizLadder);
+    }
+    renderRung();
   }
 
   /* ---------- shared game-over screen ---------- */

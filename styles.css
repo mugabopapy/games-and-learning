@@ -285,6 +285,42 @@ body {
   .tile-grid { grid-template-columns: repeat(3, 1fr); }
 }
 
+/* ---------- Auth ---------- */
+.auth-tabs { display: flex; gap: 8px; margin: 6px 0 4px; }
+.auth-tab { flex: 1; padding: 10px; border: none; border-radius: 12px; background: #F2EEFF; color: var(--muted); font-weight: 800; cursor: pointer; font-family: inherit; }
+.auth-tab.active { background: var(--purple); color: #fff; }
+.auth-msg { color: var(--red); font-weight: 700; font-size: .85rem; min-height: 18px; margin: 6px 0; text-align: left; }
+.welcome-card select, .welcome-card input { margin-bottom: 4px; }
+
+/* ---------- Portals ---------- */
+.portal-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+.portal-title { font-size: 1.3rem; font-weight: 900; }
+.portal-user { font-size: .78rem; color: var(--muted); text-transform: capitalize; }
+.admin-row { background: var(--card); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.admin-row .row { flex-wrap: wrap; }
+.admin-row .btn { padding: 8px 12px; font-size: .82rem; }
+.check-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; font-weight: 600; }
+.check-row input { width: auto; }
+h4 { margin: 12px 0 8px; }
+
+/* ---------- Library ---------- */
+.lib-list { display: flex; flex-direction: column; gap: 8px; }
+.lib-item { display: flex; align-items: center; gap: 12px; background: var(--card); border: none; border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); cursor: pointer; font-family: inherit; text-align: left; color: var(--ink); }
+.lib-item:active { transform: scale(.99); }
+.lib-emoji { font-size: 1.6rem; }
+.lib-meta { flex: 1; min-width: 0; }
+.lib-title { font-weight: 800; font-size: .95rem; }
+.lib-sub { font-size: .78rem; color: var(--muted); }
+.lib-go { font-size: 1.6rem; color: var(--purple); font-weight: 900; }
+
+/* ---------- Subscription / payment / lock ---------- */
+.lock-card { background: var(--card); border-radius: var(--radius); padding: 30px 20px; box-shadow: var(--shadow); text-align: center; }
+.pay-card { background: var(--card); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+.pay-steps { text-align: left; line-height: 1.7; padding-left: 20px; }
+.pay-ref { text-align: center; background: #FFF6DC; border-radius: 12px; padding: 10px; margin: 12px 0; font-size: 1.05rem; }
+.pay-status { background: #FEF3C7; color: #92400e; border-radius: 12px; padding: 12px; font-weight: 800; text-align: center; margin-bottom: 12px; }
+.pay-card .btn { width: 100%; margin-top: 10px; text-decoration: none; display: block; text-align: center; }
+
 /* ---------- Print ---------- */
 @media print {
   .hud, .bottom-nav, .ws-controls, .back-link, .toast-layer, .no-print { display: none !important; }

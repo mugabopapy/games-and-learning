@@ -5,7 +5,8 @@
    ============================================================ */
 
 const BQ_STORE = (function () {
-  const KEY = 'brainquest_save_v1';
+  const BASE = 'brainquest_save_v1';
+  let activeKey = BASE + '_guest';
   const clone = obj => (typeof structuredClone === 'function')
     ? structuredClone(obj)
     : JSON.parse(JSON.stringify(obj));
@@ -23,6 +24,7 @@ const BQ_STORE = (function () {
     badges: [],
     stats: { answered: 0, correct: 0, gamesPlayed: 0, examsTaken: 0, worksheets: 0 },
     subjectXp: { Math: 0, English: 0, Science: 0 },
+    recentPrompts: [],
     sound: true
   };
 
@@ -30,7 +32,7 @@ const BQ_STORE = (function () {
 
   function load() {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = localStorage.getItem(activeKey);
       if (!raw) return clone(DEFAULT);
       const parsed = JSON.parse(raw);
       return Object.assign(clone(DEFAULT), parsed);
@@ -40,11 +42,28 @@ const BQ_STORE = (function () {
   }
 
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    try { localStorage.setItem(activeKey, JSON.stringify(state)); } catch (e) {}
     if (typeof BQ_UI !== 'undefined' && BQ_UI.refreshHud) BQ_UI.refreshHud();
   }
 
+  /* Switch the active profile (per-account storage). */
+  function setUser(id) {
+    activeKey = BASE + '_' + (id || 'guest');
+    state = load();
+    return state;
+  }
+
   function get() { return state; }
+
+  /* ---------- Non-repeat question tracking ---------- */
+  function recentPromptsSet() { return new Set(state.recentPrompts || []); }
+  function pushRecentPrompts(prompts) {
+    const r = state.recentPrompts || [];
+    prompts.forEach(p => r.push(p));
+    while (r.length > 40) r.shift();
+    state.recentPrompts = r;
+    save();
+  }
 
   /* ---------- Leveling ---------- */
   const LEVEL_STEP = 100; // xp per level
@@ -150,9 +169,10 @@ const BQ_STORE = (function () {
   }
 
   return {
-    get, save, level, levelProgress, reward, spend, recordAnswer,
+    get, save, setUser, level, levelProgress, reward, spend, recordAnswer,
     touchDailyStreak, checkBadges, allBadges, hasBadge,
     shop, buyAvatar, setAvatar, setProfile, toggleSound, resetAll,
+    recentPromptsSet, pushRecentPrompts,
     LEVEL_STEP
   };
 })();

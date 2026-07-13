@@ -7,13 +7,27 @@
 
 const BQ_ENGINE = (function () {
 
+  /* ---------- swappable RNG (supports seeding for reproducible library items) ---------- */
+  let _rng = Math.random;
+  function setSeed(seed) {
+    const prev = _rng;
+    let s = (seed >>> 0) || 1;
+    _rng = function () {
+      s = (s + 0x6D2B79F5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    return () => { _rng = prev; };
+  }
+
   /* ---------- helpers ---------- */
-  const rnd = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
-  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const rnd = (min, max) => Math.floor(_rng() * (max - min + 1)) + min;
+  const pick = arr => arr[Math.floor(_rng() * arr.length)];
   const shuffle = arr => {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(_rng() * (i + 1));
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
@@ -285,23 +299,57 @@ const BQ_ENGINE = (function () {
       explain: `Correct answer: ${item.correct}.`, img: item.img };
   }
 
+  function oneQuestion(grade, subject) {
+    if (subject === 'Math') return mathQuestion(grade);
+    if (subject === 'English') return englishQuestion(grade);
+    if (subject === 'Science') return scienceQuestion(grade);
+    return pick([mathQuestion, englishQuestion, scienceQuestion])(grade);
+  }
+
   /* ============================================================
-     PUBLIC: build a mixed set of N questions
+     PUBLIC: build a set of N questions
+     opts: { seed, avoidRepeat }
+       - seed        → reproducible set (used by the 1000-item library)
+       - avoidRepeat → skip prompts the learner has seen recently
+     Ensures no duplicate prompts within a set, and (best-effort)
+     avoids recently served prompts so questions differ each time.
      ============================================================ */
-  function generate(grade, subject, count) {
+  function generate(grade, subject, count, opts = {}) {
+    const { seed = null, avoidRepeat = false } = opts;
+    const restore = seed != null ? setSeed(seed) : null;
+
+    const recent = (avoidRepeat && typeof BQ_STORE !== 'undefined' && BQ_STORE.recentPromptsSet)
+      ? BQ_STORE.recentPromptsSet() : new Set();
+    const seen = new Set();
     const out = [];
-    for (let i = 0; i < count; i++) {
-      let q;
-      if (subject === 'Math') q = mathQuestion(grade);
-      else if (subject === 'English') q = englishQuestion(grade);
-      else if (subject === 'Science') q = scienceQuestion(grade);
-      else { // Mixed
-        q = pick([mathQuestion, englishQuestion, scienceQuestion])(grade);
-      }
-      out.push(q);
+    let guard = 0;
+    const maxTries = count * 40;
+
+    while (out.length < count && guard < maxTries) {
+      guard++;
+      const q = oneQuestion(grade, subject);
+      const sig = q.prompt;
+      if (seen.has(sig)) continue;
+      if (recent.has(sig)) continue;
+      seen.add(sig); out.push(q);
+    }
+    // Fallback if the topic bank is small: allow recent repeats, keep set unique.
+    guard = 0;
+    while (out.length < count && guard < maxTries) {
+      guard++;
+      const q = oneQuestion(grade, subject);
+      if (seen.has(q.prompt)) continue;
+      seen.add(q.prompt); out.push(q);
+    }
+    // Absolute fallback (tiny banks): allow anything.
+    while (out.length < count) out.push(oneQuestion(grade, subject));
+
+    if (restore) restore();
+    if (avoidRepeat && typeof BQ_STORE !== 'undefined' && BQ_STORE.pushRecentPrompts) {
+      BQ_STORE.pushRecentPrompts(out.map(q => q.prompt));
     }
     return out;
   }
 
-  return { generate, mathQuestion, englishQuestion, scienceQuestion, _util: { shuffle, rnd, pick } };
+  return { generate, setSeed, mathQuestion, englishQuestion, scienceQuestion, _util: { shuffle, rnd, pick } };
 })();

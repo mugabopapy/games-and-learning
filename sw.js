@@ -1,5 +1,5 @@
 /* BrainQuest Academy — Service Worker (offline caching) */
-const CACHE = 'brainquest-v1';
+const CACHE = 'brainquest-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -8,10 +8,15 @@ const ASSETS = [
   './js/data.js',
   './js/engine.js',
   './js/store.js',
+  './js/auth.js',
+  './js/subs.js',
+  './js/library.js',
+  './js/content.js',
   './js/games.js',
   './js/worksheets.js',
   './js/exams.js',
   './js/ui.js',
+  './js/portals.js',
   './js/app.js',
   './icons/icon-192.png',
   './icons/icon-512.png'

@@ -40,12 +40,23 @@ const BQ_WORKSHEETS = (function () {
     const qs = BQ_ENGINE.generate(grade, subject, count);
     BQ_STORE.get().stats.worksheets++; BQ_STORE.save();
     BQ_UI.grantReward({ coins: 15, xp: 10, silent: false });
+    renderPaper({ grade, subject, count, qs, mount: document.getElementById('wsOutput'), regenerate: () => generate(grade, subject, count) });
+  }
 
-    const out = document.getElementById('wsOutput');
+  /* Render a printable worksheet from a given question set (used by the Library). */
+  function printPaper({ title, grade, subject, questions }) {
+    mount(h('div', {}, [
+      BQ_UI.backButton('home', '← Back'),
+      h('div', { id: 'wsOutput' })
+    ]));
+    renderPaper({ grade, subject, qs: questions, title, count: questions.length, mount: document.getElementById('wsOutput') });
+  }
+
+  function renderPaper({ grade, subject, count, qs, title, mount: out, regenerate }) {
     out.innerHTML = '';
     const date = new Date().toLocaleDateString();
     const paper = h('div', { class: 'worksheet-print' }, [
-      h('h2', { text: `${subject} Worksheet — Grade ${grade}` }),
+      h('h2', { text: title || `${subject} Worksheet — Grade ${grade}` }),
       h('div', { class: 'ws-meta' }, [
         h('span', { text: 'Name: _______________________' }),
         h('span', { text: `Date: ${date}` }),
@@ -69,10 +80,9 @@ const BQ_WORKSHEETS = (function () {
     key.appendChild(h('div', { text: keyText, style: 'line-height:1.8' }));
     paper.appendChild(key);
 
-    out.appendChild(h('div', { class: 'row no-print', style: 'margin:0 0 14px' }, [
-      h('button', { class: 'btn btn-green', text: '🖨️ Print / Save PDF', onclick: () => window.print() }),
-      h('button', { class: 'btn btn-ghost', text: '🔄 New Set', onclick: () => generate(grade, subject, count) })
-    ]));
+    const controls = [h('button', { class: 'btn btn-green', text: '🖨️ Print / Save PDF', onclick: () => window.print() })];
+    if (regenerate) controls.push(h('button', { class: 'btn btn-ghost', text: '🔄 New Set', onclick: () => regenerate() }));
+    out.appendChild(h('div', { class: 'row no-print', style: 'margin:0 0 14px' }, controls));
     out.appendChild(paper);
     if (out.scrollIntoView) out.scrollIntoView({ behavior: 'smooth' });
   }
@@ -81,5 +91,5 @@ const BQ_WORKSHEETS = (function () {
     return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  return { render };
+  return { render, printPaper };
 })();
